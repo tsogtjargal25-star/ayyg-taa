@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "763935426497",
+    "project_id": "ayiig-taa-25282",
+    "storage_bucket": "ayiig-taa-25282.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:763935426497:android:24a35139de4a308d3f9140",
+        "android_client_info": {
+          "package_name": "com.example.ayyg_taa"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "763935426497-tk889gnn5tu6hqfmtclrunldk4llqjd7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-C6Lnuux7ZgKgyhNGUC-YR8JaSm4T3uk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "763935426497-tk889gnn5tu6hqfmtclrunldk4llqjd7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "763935426497-81di04ud2ojvlaci89nhovulttb24mgr.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.ayygTaa"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
