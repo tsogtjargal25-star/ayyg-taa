@@ -732,16 +732,31 @@ class _LevelScreenState extends State<LevelScreen> {
 enum Phase { ready, listening, answering, feedback, failed }
 
 class QuickGame extends StatefulWidget {
-  const QuickGame({super.key, required this.songs, required this.level});
+  const QuickGame({
+    super.key,
+    required this.songs,
+    required this.level,
+    this.audioService,
+    this.elapsedMilliseconds,
+  });
+
   final List<DemoSong> songs;
   final int level;
+
+  final AudioService? audioService;
+  final int Function()? elapsedMilliseconds;
+
   @override
   State<QuickGame> createState() => _QuickGameState();
 }
 
 class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
-  final audio = AudioService();
+  late final audio = widget.audioService ?? AudioService();
+
   final watch = Stopwatch();
+
+  int get elapsedMs =>
+      widget.elapsedMilliseconds?.call() ?? watch.elapsedMilliseconds;
   Timer? timer;
   Phase phase = Phase.ready;
   int index = 0, total = 0, earned = 0, correctCount = 0;
@@ -819,7 +834,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
           return;
         }
 
-        final elapsed = watch.elapsedMilliseconds;
+        final elapsed = elapsedMs;
 
         if (elapsed >= 10000) {
           finish(null);
@@ -841,7 +856,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
   void finish(DemoSong? answer) {
     if (phase != Phase.answering) return;
-    final elapsed = watch.elapsedMilliseconds;
+    final elapsed = elapsedMs;
     watch.stop();
     timer?.cancel();
     final valid = elapsed < 10000 && answer?.id == song.id;
@@ -898,7 +913,6 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  
   @override
   Widget build(BuildContext context) {
     final answering = phase == Phase.answering;
@@ -907,9 +921,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Хурдан хариулт • ${index + 1}/${widget.songs.length}',
-        ),
+        title: Text('Хурдан хариулт • ${index + 1}/${widget.songs.length}'),
       ),
       body: SafeArea(
         child: ListView(
@@ -922,9 +934,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
             const SizedBox(height: 16),
 
-            Text(
-              '${levelNames[widget.level]} • Нийт $total оноо',
-            ),
+            Text('${levelNames[widget.level]} • Нийт $total оноо'),
 
             const SizedBox(height: 24),
 
@@ -933,22 +943,19 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
               stream: listening ? audio.position : null,
               initialData: Duration.zero,
               builder: (context, snapshot) {
-                final clipMs =
-                    levelSeconds[widget.level] * 1000;
+                final clipMs = levelSeconds[widget.level] * 1000;
 
-                final positionMs =
-                    snapshot.data?.inMilliseconds ?? 0;
+                final positionMs = snapshot.data?.inMilliseconds ?? 0;
 
-                final clipRemaining =
-                    (clipMs - positionMs)
-                        .clamp(0, clipMs)
-                        .toInt();
+                final clipRemaining = (clipMs - positionMs)
+                    .clamp(0, clipMs)
+                    .toInt();
 
                 final double progress = listening
                     ? clipRemaining / clipMs
                     : answering
-                        ? remaining / 10000
-                        : 1.0;
+                    ? remaining / 10000
+                    : 1.0;
 
                 return Center(
                   child: SizedBox(
@@ -972,14 +979,12 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
                           children: [
                             Text(
                               listening
-                                  ? (clipRemaining / 1000)
-                                      .toStringAsFixed(1)
+                                  ? (clipRemaining / 1000).toStringAsFixed(1)
                                   : answering
-                                      ? (remaining / 1000)
-                                          .toStringAsFixed(1)
-                                      : feedback
-                                          ? '$earned'
-                                          : '${levelSeconds[widget.level]}',
+                                  ? (remaining / 1000).toStringAsFixed(1)
+                                  : feedback
+                                  ? '$earned'
+                                  : '${levelSeconds[widget.level]}',
                               style: const TextStyle(
                                 fontSize: 48,
                                 fontWeight: FontWeight.bold,
@@ -990,10 +995,10 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
                               listening
                                   ? 'Секунд'
                                   : answering
-                                      ? '${remaining ~/ 10} оноо'
-                                      : feedback
-                                          ? 'оноо'
-                                          : 'секунд',
+                                  ? '${remaining ~/ 10} оноо'
+                                  : feedback
+                                  ? 'оноо'
+                                  : 'секунд',
                             ),
                           ],
                         ),
@@ -1006,26 +1011,20 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
             const SizedBox(height: 24),
 
-            if (phase == Phase.ready ||
-                phase == Phase.failed)
+            if (phase == Phase.ready || phase == Phase.failed)
               GradientButton(
-                phase == Phase.failed
-                    ? 'Ая дахин ачаалах'
-                    : 'Ая сонсох',
+                phase == Phase.failed ? 'Ая дахин ачаалах' : 'Ая сонсох',
                 play,
               ),
 
-            if (listening)
-              const Center(
-                child: Text('Ая тоглож байна…'),
-              ),
+            if (listening) const Center(child: Text('Ая тоглож байна…')),
 
             if (answering || feedback) ...[
               Text(
                 feedback
                     ? (chosen == song.id
-                        ? 'Зөв хариуллаа!'
-                        : 'Буруу эсвэл хугацаа дууссан')
+                          ? 'Зөв хариуллаа!'
+                          : 'Буруу эсвэл хугацаа дууссан')
                     : 'Энэ ямар дуу вэ?',
                 style: const TextStyle(
                   fontSize: 22,
@@ -1037,25 +1036,19 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
               for (var i = 0; i < options.length; i++)
                 Card(
-                  color: feedback &&
-                          options[i].id == song.id
+                  color: feedback && options[i].id == song.id
                       ? const Color(0xff164332)
-                      : feedback &&
-                              options[i].id == chosen
-                          ? const Color(0xff512333)
-                          : surface,
+                      : feedback && options[i].id == chosen
+                      ? const Color(0xff512333)
+                      : surface,
                   child: ListTile(
                     enabled: answering,
                     leading: CircleAvatar(
-                      child: Text(
-                        String.fromCharCode(65 + i),
-                      ),
+                      child: Text(String.fromCharCode(65 + i)),
                     ),
                     title: Text(options[i].title),
                     subtitle: Text(options[i].artist),
-                    onTap: answering
-                        ? () => finish(options[i])
-                        : null,
+                    onTap: answering ? () => finish(options[i]) : null,
                   ),
                 ),
 
@@ -1064,10 +1057,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
 
                 const SizedBox(height: 12),
 
-                GradientButton(
-                  'Дараах →',
-                  next,
-                ),
+                GradientButton('Дараах →', next),
               ],
             ],
           ],
