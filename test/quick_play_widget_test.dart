@@ -99,7 +99,8 @@ void main() {
 
     // Ая дуусмагц 10 секунд эхэлнэ.
     audio.complete(true);
-    await tester.pump();
+await tester.pump(Duration.zero);
+await tester.pump();
 
     expect(find.text('10.0'), findsOneWidget);
     expect(find.byType(ListTile), findsNWidgets(4));
@@ -129,7 +130,8 @@ void main() {
     await tester.pump();
 
     audio.complete(true);
-    await tester.pump();
+await tester.pump(Duration.zero);
+await tester.pump();
 
     elapsed = 1000;
 
@@ -151,8 +153,9 @@ void main() {
     await tester.tap(find.text('Ая сонсох'));
     await tester.pump();
 
-    audio.complete(true);
-    await tester.pump();
+ audio.complete(true);
+await tester.pump(Duration.zero);
+await tester.pump();
 
     elapsed = 10000;
 
@@ -200,8 +203,9 @@ void main() {
 
     await tester.pump();
 
-    audio.complete(true);
-    await tester.pump();
+   audio.complete(true);
+await tester.pump(Duration.zero);
+await tester.pump();
 
     expect(find.text('10.0'), findsOneWidget);
 
