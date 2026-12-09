@@ -450,55 +450,283 @@ class LevelScreen extends StatefulWidget {
 
 class _LevelScreenState extends State<LevelScreen> {
   int level = 2;
+
+  // null бол бүх дууг тоглоно.
+  int? roundCount;
+
+  final List<int> roundOptions = [3, 5, 7, 10, 15, 20];
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Түвшин сонгох')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'Аяны урт түвшнээс хамаарна.',
-            style: TextStyle(fontSize: 17),
+  void initState() {
+    super.initState();
+
+    roundCount = widget.pool.length >= 5 ? 5 : null;
+  }
+
+  int get selectedCount => roundCount ?? widget.pool.length;
+
+  int get maxScore => selectedCount * 1000;
+
+  void startGame() {
+    if (selectedCount <= 0 || selectedCount > widget.pool.length) {
+      return;
+    }
+
+    final songs = widget.pool.toList()..shuffle();
+
+    final selectedSongs = songs.take(selectedCount).toList();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuickGame(songs: selectedSongs, level: level),
+      ),
+    );
+  }
+
+  Widget roundCard(int count) {
+    final available = count <= widget.pool.length;
+    final isSelected = roundCount == count;
+
+    return Opacity(
+      opacity: available ? 1 : 0.35,
+      child: InkWell(
+        onTap: available
+            ? () => setState(() {
+                roundCount = count;
+              })
+            : null,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: isSelected ? orange.withAlpha(35) : surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? orange : Colors.white12,
+              width: isSelected ? 2 : 1,
+            ),
           ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < 5; i++)
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: level == i ? orange : Colors.transparent,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? orange : Colors.white,
                 ),
               ),
-              child: ListTile(
-                onTap: () => setState(() => level = i),
-                leading: CircleAvatar(child: Text('${i + 1}')),
-                title: Text(levelNames[i]),
-                subtitle: Text(
-                  '${levelSeconds[i]} секунд ая • 10 секунд хариулах',
-                ),
-                trailing: Icon(
-                  level == i ? Icons.check_circle : Icons.circle_outlined,
-                ),
+              const Text('Дуу', style: TextStyle(color: Colors.white54)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Хурдан хариулт')),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(
+                    'Сонгосон дууны сан: '
+                    '${widget.pool.length} дуу',
+                    style: const TextStyle(color: Colors.white54),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    'Хүндрэлийн түвшин',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  for (var i = 0; i < levelNames.length; i++)
+                    Card(
+                      color: surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: level == i ? orange : Colors.transparent,
+                        ),
+                      ),
+                      child: ListTile(
+                        onTap: () => setState(() {
+                          level = i;
+                        }),
+                        leading: CircleAvatar(child: Text('${i + 1}')),
+                        title: Text(levelNames[i]),
+                        subtitle: Text(
+                          '${levelSeconds[i]} секунд ая'
+                          ' • 10 секунд хариулах',
+                        ),
+                        trailing: Icon(
+                          level == i
+                              ? Icons.check_circle
+                              : Icons.circle_outlined,
+                          color: level == i ? orange : Colors.white54,
+                        ),
+                      ),
+                    ),
+
+                  const SizedBox(height: 24),
+
+                  const Text(
+                    'Тоглох дууны тоо',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  const Text(
+                    'Нэг дууны дээд оноо 1000',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: roundOptions.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 90,
+                        ),
+                    itemBuilder: (context, index) {
+                      return roundCard(roundOptions[index]);
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => setState(() {
+                      roundCount = null;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: roundCount == null
+                            ? orange.withAlpha(35)
+                            : surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: roundCount == null ? orange : Colors.white12,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.library_music, color: orange),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Бүх дуу '
+                              '(${widget.pool.length})',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            roundCount == null
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            color: roundCount == null ? orange : Colors.white54,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    'Боломжит дууны тооноос '
+                    'хэтэрсэн сонголт идэвхгүй байна.',
+                    style: TextStyle(fontSize: 12, color: Colors.white54),
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 24),
-          Text('Туршилтын тоглолт: ${widget.pool.length.clamp(1, 5)} дуу'),
-          const SizedBox(height: 12),
-          GradientButton('Тоглох', () {
-            final songs = widget.pool.toList()..shuffle();
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    QuickGame(songs: songs.take(5).toList(), level: level),
+
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                color: bg,
+                border: Border(top: BorderSide(color: Colors.white12)),
               ),
-            );
-          }),
-        ],
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Тоглох дуу',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                          Text(
+                            '$selectedCount дуу',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'Дээд оноо',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                          Text(
+                            '$maxScore',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              color: orange,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  GradientButton(
+                    'Тоглох →',
+                    selectedCount > 0 ? startGame : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 enum Phase { ready, listening, answering, feedback, failed }
@@ -541,8 +769,14 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
   }
 
   Future<void> play() async {
-    if (phase != Phase.ready && phase != Phase.failed) return;
-    setState(() => phase = Phase.listening);
+    if (phase != Phase.ready && phase != Phase.failed) {
+      return;
+    }
+
+    setState(() {
+      phase = Phase.listening;
+    });
+
     try {
       await audio.loadAsset(
         'assets/audio/demo_${song.id}.wav',
@@ -550,19 +784,58 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
         seconds: levelSeconds[widget.level],
       );
 
-      if (!mounted || phase != Phase.listening) return;
+      if (!mounted || phase != Phase.listening) {
+        return;
+      }
 
       final completed = await audio.play();
 
-      if (!mounted || phase != Phase.listening) return;
-
-      if (!completed) {
-        setState(() => phase = Phase.failed);
+      if (!mounted || phase != Phase.listening) {
         return;
       }
-    } catch (_) {
-      if (mounted && phase == Phase.listening)
-        setState(() => phase = Phase.failed);
+
+      if (!completed) {
+        setState(() {
+          phase = Phase.failed;
+        });
+        return;
+      }
+
+      // Ая дууссаны дараа хугацаа эхэлнэ.
+      timer?.cancel();
+
+      watch
+        ..reset()
+        ..start();
+
+      setState(() {
+        remaining = 10000;
+        phase = Phase.answering;
+      });
+
+      timer = Timer.periodic(const Duration(milliseconds: 25), (t) {
+        if (!mounted || phase != Phase.answering) {
+          t.cancel();
+          return;
+        }
+
+        final elapsed = watch.elapsedMilliseconds;
+
+        if (elapsed >= 10000) {
+          finish(null);
+          return;
+        }
+
+        setState(() {
+          remaining = (10000 - elapsed).clamp(0, 10000).toInt();
+        });
+      });
+    } catch (e) {
+      if (mounted && phase == Phase.listening) {
+        setState(() {
+          phase = Phase.failed;
+        });
+      }
     }
   }
 
@@ -625,13 +898,18 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  
   @override
   Widget build(BuildContext context) {
     final answering = phase == Phase.answering;
     final feedback = phase == Phase.feedback;
+    final listening = phase == Phase.listening;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('Хурдан хариулт • ${index + 1}/${widget.songs.length}'),
+        title: Text(
+          'Хурдан хариулт • ${index + 1}/${widget.songs.length}',
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -641,93 +919,155 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
               value: (index + 1) / widget.songs.length,
               color: orange,
             ),
+
             const SizedBox(height: 16),
-            Text('${levelNames[widget.level]} • Нийт $total оноо'),
+
+            Text(
+              '${levelNames[widget.level]} • Нийт $total оноо',
+            ),
+
             const SizedBox(height: 24),
-            Center(
-              child: SizedBox(
-                width: 180,
-                height: 180,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: answering ? remaining / 10000 : 1,
-                        strokeWidth: 8,
-                        color: orange,
-                        backgroundColor: surface,
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
+
+            StreamBuilder<Duration>(
+              key: ValueKey('${index}-${phase.name}'),
+              stream: listening ? audio.position : null,
+              initialData: Duration.zero,
+              builder: (context, snapshot) {
+                final clipMs =
+                    levelSeconds[widget.level] * 1000;
+
+                final positionMs =
+                    snapshot.data?.inMilliseconds ?? 0;
+
+                final clipRemaining =
+                    (clipMs - positionMs)
+                        .clamp(0, clipMs)
+                        .toInt();
+
+                final double progress = listening
+                    ? clipRemaining / clipMs
+                    : answering
+                        ? remaining / 10000
+                        : 1.0;
+
+                return Center(
+                  child: SizedBox(
+                    width: 180,
+                    height: 180,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Text(
-                          answering
-                              ? (remaining / 1000).toStringAsFixed(1)
-                              : feedback
-                              ? '$earned'
-                              : '${levelSeconds[widget.level]}',
-                          style: const TextStyle(
-                            fontSize: 48,
-                            fontWeight: FontWeight.bold,
+                        SizedBox.expand(
+                          child: CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 8,
+                            color: orange,
+                            backgroundColor: surface,
+                            strokeCap: StrokeCap.round,
                           ),
                         ),
-                        Text(
-                          answering
-                              ? '${remaining ~/ 10} оноо'
-                              : feedback
-                              ? 'оноо'
-                              : 'секунд',
+
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              listening
+                                  ? (clipRemaining / 1000)
+                                      .toStringAsFixed(1)
+                                  : answering
+                                      ? (remaining / 1000)
+                                          .toStringAsFixed(1)
+                                      : feedback
+                                          ? '$earned'
+                                          : '${levelSeconds[widget.level]}',
+                              style: const TextStyle(
+                                fontSize: 48,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+
+                            Text(
+                              listening
+                                  ? 'Секунд'
+                                  : answering
+                                      ? '${remaining ~/ 10} оноо'
+                                      : feedback
+                                          ? 'оноо'
+                                          : 'секунд',
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
+
             const SizedBox(height: 24),
-            if (phase == Phase.ready || phase == Phase.failed)
+
+            if (phase == Phase.ready ||
+                phase == Phase.failed)
               GradientButton(
-                phase == Phase.failed ? 'Ая дахин ачаалах' : 'Ая сонсох',
+                phase == Phase.failed
+                    ? 'Ая дахин ачаалах'
+                    : 'Ая сонсох',
                 play,
               ),
-            if (phase == Phase.listening)
-              const Center(child: Text('Ая тоглож байна…')),
+
+            if (listening)
+              const Center(
+                child: Text('Ая тоглож байна…'),
+              ),
+
             if (answering || feedback) ...[
               Text(
                 feedback
                     ? (chosen == song.id
-                          ? 'Зөв хариуллаа!'
-                          : 'Буруу эсвэл хугацаа дууссан')
+                        ? 'Зөв хариуллаа!'
+                        : 'Буруу эсвэл хугацаа дууссан')
                     : 'Энэ ямар дуу вэ?',
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 12),
+
               for (var i = 0; i < options.length; i++)
                 Card(
-                  color: feedback && options[i].id == song.id
+                  color: feedback &&
+                          options[i].id == song.id
                       ? const Color(0xff164332)
-                      : feedback && options[i].id == chosen
-                      ? const Color(0xff512333)
-                      : surface,
+                      : feedback &&
+                              options[i].id == chosen
+                          ? const Color(0xff512333)
+                          : surface,
                   child: ListTile(
                     enabled: answering,
                     leading: CircleAvatar(
-                      child: Text(String.fromCharCode(65 + i)),
+                      child: Text(
+                        String.fromCharCode(65 + i),
+                      ),
                     ),
                     title: Text(options[i].title),
                     subtitle: Text(options[i].artist),
-                    onTap: answering ? () => finish(options[i]) : null,
+                    onTap: answering
+                        ? () => finish(options[i])
+                        : null,
                   ),
                 ),
+
               if (feedback) ...[
                 Text('Зөв хариулт: ${song.title}'),
+
                 const SizedBox(height: 12),
-                GradientButton('Дараах →', next),
+
+                GradientButton(
+                  'Дараах →',
+                  next,
+                ),
               ],
             ],
           ],
