@@ -1,16 +1,48 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /songs/{songId} {
-      allow read: if true;
-      allow write: if false;
+    // Дууны сан: нэвтэрсэн хэрэглэгч унших. Бичих нь зөвхөн Console / admin-аас.
+    match /songs/{id}      { allow read: if request.auth != null; allow write: if false; }
+    match /artists/{id}    { allow read: if request.auth != null; allow write: if false; }
+    match /categories/{id} { allow read: if request.auth != null; allow write: if false; }
+
+    // Хэрэглэгч: зөвхөн өөрийн баримтыг унших, бичих (email нийтэд ил биш)
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['userId', 'username', 'email', 'profileImage', 'createdAt'])
+        && request.resource.data.userId == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 1
+        && request.resource.data.username.size() <= 30;
+      allow delete: if false;
     }
 
-    match /{document=**} {
-      allow read, write: if false;
+    // Оноо: нэвтэрсэн хэрэглэгч унших; зөвхөн өөрийн нэр дээр, зөв хэлбэртэй нэг удаа үүсгэнэ
+    match /scores/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['userId', 'username', 'mode', 'score', 'rounds',
+             'level', 'correctCount', 'songCount', 'details', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() <= 30
+        && request.resource.data.mode in ['six_clues', 'quick_play']
+        && request.resource.data.songCount is int
+        && request.resource.data.songCount >= 1 && request.resource.data.songCount <= 100
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= request.resource.data.songCount * 1000
+        && request.resource.data.correctCount is int
+        && request.resource.data.correctCount >= 0
+        && request.resource.data.correctCount <= request.resource.data.songCount
+        && request.resource.data.rounds is int && request.resource.data.rounds >= 0
+        && (request.resource.data.level == null || request.resource.data.level is int)
+        && request.resource.data.details is list
+        && request.resource.data.details.size() <= request.resource.data.songCount
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
-
   }
 }
