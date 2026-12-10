@@ -5,14 +5,25 @@ class DemoSong {
     this.title,
     this.artist,
     this.genre,
-    this.notes,
-  );
+    this.notes, {
+    this.audioUrl = '',
+    this.imageUrl = '',
+    this.artistImageUrl = '',
+    this.artistId = '',
+    this.categoryId = '',
+    this.clipStartMs = 0,
+    this.durationMs = 0,
+  });
 
   final String id;
   final String title;
   final String artist;
   final String genre;
   final List<int> notes;
+  final String audioUrl, imageUrl, artistImageUrl, artistId, categoryId;
+  final int clipStartMs, durationMs;
+  String get songId => id;
+  String get artistName => artist;
 }
 
 const demoSongs = [

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/audio_service.dart';
+import '../services/score_service.dart';
 import '../widgets/artist_card.dart';
 import 'demo_catalog.dart';
 import 'quick_score.dart';
@@ -12,6 +13,15 @@ const surface = Color(0xff1b1b23);
 const pink = Color(0xffff3678);
 const orange = Color(0xffffaa35);
 const green = Color(0xff35d39a);
+
+Future<void> _loadSong(AudioService audio, DemoSong song, int seconds) {
+  if (song.audioUrl.isNotEmpty) {
+    return audio.loadUrl(song.audioUrl, startMs: song.clipStartMs, seconds: seconds);
+  }
+  return audio.loadAsset('assets/audio/demo_${song.id}.wav', startMs: 0, seconds: seconds);
+}
+
+String _answerKey(DemoSong s) => '${s.title.trim().toLowerCase()}|${s.artist.trim().toLowerCase()}';
 
 class GradientButton extends StatelessWidget {
   const GradientButton(this.label, this.onTap, {super.key});
@@ -51,8 +61,9 @@ class GradientButton extends StatelessWidget {
 }
 
 class MemberOneHome extends StatefulWidget {
-  const MemberOneHome({super.key, this.openSixClues});
-  final Widget Function(List<DemoSong>)? openSixClues;
+  const MemberOneHome({super.key, this.openSixClues, this.loadCatalog});
+  final Future<List<DemoSong>> Function()? loadCatalog;
+  final Widget Function(List<DemoSong>, List<DemoSong>)? openSixClues;
   @override
   State<MemberOneHome> createState() => _MemberOneHomeState();
 }
@@ -63,16 +74,62 @@ class _MemberOneHomeState extends State<MemberOneHome> {
     '290': 'assets/images/290.jpg',
     'Cili': 'assets/images/cili.jpg',
     'Ginjin': 'assets/images/ginjin.jpg',
-    'B.Tamir': 'assets/images/btamir.jpg',
+    'B.Tamir': 'assets/images/tamir.jpg',
   };
   String query = '';
   bool categories = false;
-  List<DemoSong> get pool => demoSongs
+  List<DemoSong> catalog = List.of(demoSongs);
+  bool loading = false;
+  String? loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loadCatalog != null) {
+      catalog = [];
+      unawaited(refresh());
+    }
+  }
+
+  Future<void> refresh() async {
+    if (widget.loadCatalog == null) return;
+    setState(() { loading = true; loadError = null; });
+    try {
+      final songs = await widget.loadCatalog!();
+      if (!mounted) return;
+      setState(() { catalog = songs; selected.clear(); loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { loadError = '$e'; loading = false; });
+    }
+  }
+
+  String imageFor(String artist) {
+    for (final s in catalog) {
+      if (s.artist == artist && s.artistImageUrl.isNotEmpty) return s.artistImageUrl;
+    }
+    return artistImages[artist] ?? '';
+  }
+
+  List<DemoSong> get pool => catalog
       .where((s) => selected.contains(categories ? s.genre : s.artist))
       .toList();
   @override
   Widget build(BuildContext context) {
-    final items = demoSongs
+    if (loading || loadError != null || catalog.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('АЯЫГ ТАА')),
+        body: Center(child: Padding(padding: const EdgeInsets.all(24),
+          child: loading ? const CircularProgressIndicator() : Column(
+            mainAxisSize: MainAxisSize.min, children: [
+              Text(loadError ?? 'Дууны сан одоогоор хоосон байна.'),
+              const SizedBox(height: 16),
+              GradientButton('Дахин унших', refresh),
+            ],
+          ),
+        )),
+      );
+    }
+    final items = catalog
         .map((s) => categories ? s.genre : s.artist)
         .toSet()
         .where((s) => s.toLowerCase().contains(query.toLowerCase()))
@@ -83,6 +140,7 @@ class _MemberOneHomeState extends State<MemberOneHome> {
           'АЯЫГ ТАА',
           style: TextStyle(fontWeight: FontWeight.w900, color: orange),
         ),
+        actions: [if (widget.loadCatalog != null) IconButton(onPressed: refresh, icon: const Icon(Icons.refresh))],
       ),
       body: SafeArea(
         child: Column(
@@ -97,24 +155,23 @@ class _MemberOneHomeState extends State<MemberOneHome> {
                       gradient: const LinearGradient(colors: [pink, orange]),
                       borderRadius: BorderRadius.circular(22),
                     ),
-                    child: const Column(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.music_note, size: 36),
-                        SizedBox(height: 12),
-                        Text(
+                        const Icon(Icons.music_note, size: 36),
+                        const SizedBox(height: 12),
+                        const Text(
                           'Сонс. Таа. Оноо ав.',
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text('Туршилтын дууны сан • 6 ая'),
+                        Text('Дууны сан • ${catalog.length} ая'),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('Өдөр тутмын тэмцээн — хөгжүүлж байгаа'),
                   const SizedBox(height: 16),
                   SegmentedButton<bool>(
                     segments: const [
@@ -211,7 +268,7 @@ class _MemberOneHomeState extends State<MemberOneHome> {
                     itemBuilder: (context, index) {
                       final item = items[index];
 
-                      final songCount = demoSongs.where((song) {
+                      final songCount = catalog.where((song) {
                         return categories
                             ? song.genre == item
                             : song.artist == item;
@@ -222,7 +279,7 @@ class _MemberOneHomeState extends State<MemberOneHome> {
 
                         songCount: songCount,
 
-                        imageUrl: categories ? '' : artistImages[item] ?? '',
+                        imageUrl: categories ? '' : imageFor(item),
 
                         isSelected: selected.contains(item),
 
@@ -271,8 +328,8 @@ class _MemberOneHomeState extends State<MemberOneHome> {
                     'Аятай танилцах',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
-                  const Text('Демо аялгууны нэрийг сураад тоглоорой.'),
-                  for (final song in demoSongs)
+                  const Text('Дууны нэртэй танилцаад тоглоорой.'),
+                  for (final song in catalog)
                     ListTile(
                       title: Text(song.title),
                       subtitle: Text(song.artist),
@@ -303,6 +360,8 @@ class _MemberOneHomeState extends State<MemberOneHome> {
                               builder: (_) => ModeScreen(
                                 pool: pool,
                                 openSixClues: widget.openSixClues,
+                                catalog: List.of(catalog),
+                                saveOnline: widget.loadCatalog != null,
                               ),
                             ),
                           ),
@@ -339,11 +398,7 @@ class _DemoPreviewState extends State<DemoPreview> {
     });
 
     try {
-      await audio.loadAsset(
-        'assets/audio/demo_${widget.song.id}.wav',
-        startMs: 0,
-        seconds: 8,
-      );
+      await _loadSong(audio, widget.song, 8);
 
       if (!mounted) return;
 
@@ -398,9 +453,11 @@ class _DemoPreviewState extends State<DemoPreview> {
 }
 
 class ModeScreen extends StatelessWidget {
-  const ModeScreen({super.key, required this.pool, this.openSixClues});
+  const ModeScreen({super.key, required this.pool, this.openSixClues, this.catalog, this.saveOnline = false});
+  final List<DemoSong>? catalog;
+  final bool saveOnline;
   final List<DemoSong> pool;
-  final Widget Function(List<DemoSong>)? openSixClues;
+  final Widget Function(List<DemoSong>, List<DemoSong>)? openSixClues;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Яаж тоглох вэ?')),
@@ -412,11 +469,11 @@ class ModeScreen extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.bolt, color: green),
             title: const Text('Хурдан хариулт'),
-            subtitle: const Text('4 сонголт • 10 секунд'),
+            subtitle: Text((catalog ?? demoSongs).map(_answerKey).toSet().length < 4 ? 'Дор хаяж 4 өөр дуу шаардлагатай' : '4 сонголт • 10 секунд'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
+            onTap: (catalog ?? demoSongs).map(_answerKey).toSet().length < 4 ? null : () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => LevelScreen(pool: pool)),
+              MaterialPageRoute(builder: (_) => LevelScreen(pool: pool, catalog: catalog, saveOnline: saveOnline)),
             ),
           ),
         ),
@@ -432,7 +489,7 @@ class ModeScreen extends StatelessWidget {
                 ? null
                 : () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => openSixClues!(pool)),
+                    MaterialPageRoute(builder: (_) => openSixClues!(pool, catalog ?? demoSongs)),
                   ),
           ),
         ),
@@ -442,7 +499,9 @@ class ModeScreen extends StatelessWidget {
 }
 
 class LevelScreen extends StatefulWidget {
-  const LevelScreen({super.key, required this.pool});
+  const LevelScreen({super.key, required this.pool, this.catalog, this.saveOnline = false});
+  final List<DemoSong>? catalog;
+  final bool saveOnline;
   final List<DemoSong> pool;
   @override
   State<LevelScreen> createState() => _LevelScreenState();
@@ -479,7 +538,8 @@ class _LevelScreenState extends State<LevelScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => QuickGame(songs: selectedSongs, level: level),
+        builder: (_) => QuickGame(songs: selectedSongs, level: level,
+          catalog: widget.catalog, saveOnline: widget.saveOnline, rounds: roundCount ?? 0),
       ),
     );
   }
@@ -738,6 +798,9 @@ class QuickGame extends StatefulWidget {
     required this.level,
     this.audioService,
     this.elapsedMilliseconds,
+    this.catalog,
+    this.saveOnline = false,
+    this.rounds,
   });
 
   final List<DemoSong> songs;
@@ -745,6 +808,9 @@ class QuickGame extends StatefulWidget {
 
   final AudioService? audioService;
   final int Function()? elapsedMilliseconds;
+  final List<DemoSong>? catalog;
+  final bool saveOnline;
+  final int? rounds;
 
   @override
   State<QuickGame> createState() => _QuickGameState();
@@ -764,18 +830,24 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
   String? chosen;
   List<DemoSong> options = [];
   final results = <int>[];
+  final details = <Map<String, dynamic>>[];
+  String? gameId;
+  bool navigating = false;
   DemoSong get song => widget.songs[index];
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.saveOnline) gameId = ScoreService().newGameId();
     prepare();
   }
 
   void prepare() {
     timer?.cancel();
     watch.reset();
-    final other = demoSongs.where((s) => s.id != song.id).toList()..shuffle();
+    final seen = <String>{_answerKey(song)};
+    final other = (widget.catalog ?? demoSongs)
+        .where((s) => s.id != song.id && seen.add(_answerKey(s))).toList()..shuffle();
     options = [song, ...other.take(3)]..shuffle();
     chosen = null;
     earned = 0;
@@ -793,11 +865,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
     });
 
     try {
-      await audio.loadAsset(
-        'assets/audio/demo_${song.id}.wav',
-        startMs: 0,
-        seconds: levelSeconds[widget.level],
-      );
+      await _loadSong(audio, song, levelSeconds[widget.level]);
 
       if (!mounted || phase != Phase.listening) {
         return;
@@ -867,6 +935,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
       total += earned;
       if (valid) correctCount++;
       results.add(earned);
+      details.add({'songId': song.id, 'solved': valid, 'score': earned});
       phase = Phase.feedback;
     });
   }
@@ -885,12 +954,20 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
   }
 
   void next() {
+    if (phase != Phase.feedback || navigating) return;
     if (index + 1 < widget.songs.length) {
       setState(() {
         index++;
         prepare();
       });
     } else {
+      navigating = true;
+      final savedId = gameId;
+      final savedScore = total;
+      final savedCorrect = correctCount;
+      final savedRounds = widget.rounds ?? widget.songs.length;
+      final savedLevel = widget.level + 1;
+      final savedDetails = List<Map<String, dynamic>>.of(details);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -898,6 +975,11 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
             total: total,
             correct: correctCount,
             scores: List.of(results),
+            save: savedId == null ? null : () => ScoreService().save(
+              gameId: savedId, mode: 'quick_play', score: savedScore,
+              rounds: savedRounds, level: savedLevel, correctCount: savedCorrect,
+              songCount: savedDetails.length, details: savedDetails,
+            ),
           ),
         ),
       );
@@ -939,7 +1021,7 @@ class _QuickGameState extends State<QuickGame> with WidgetsBindingObserver {
             const SizedBox(height: 24),
 
             StreamBuilder<Duration>(
-              key: ValueKey('${index}-${phase.name}'),
+              key: ValueKey('$index-${phase.name}'),
               stream: listening ? audio.position : null,
               initialData: Duration.zero,
               builder: (context, snapshot) {
@@ -1073,9 +1155,11 @@ class QuickResult extends StatelessWidget {
     required this.total,
     required this.correct,
     required this.scores,
+    this.save,
   });
   final int total, correct;
   final List<int> scores;
+  final Future<void> Function()? save;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Үр дүн')),
@@ -1111,6 +1195,7 @@ class QuickResult extends StatelessWidget {
               title: Text('Дуу ${i + 1}'),
               trailing: Text('+${scores[i]}'),
             ),
+          if (save != null) QuickSaveStatus(save: save!),
           GradientButton(
             'Нүүр хуудас',
             () => Navigator.popUntil(context, (r) => r.isFirst),
@@ -1119,4 +1204,39 @@ class QuickResult extends StatelessWidget {
       ),
     ),
   );
+}
+
+
+class QuickSaveStatus extends StatefulWidget {
+  const QuickSaveStatus({super.key, required this.save});
+  final Future<void> Function() save;
+  @override
+  State<QuickSaveStatus> createState() => _QuickSaveStatusState();
+}
+class _QuickSaveStatusState extends State<QuickSaveStatus> {
+  bool busy = true;
+  String? error;
+  @override
+  void initState() { super.initState(); unawaited(store()); }
+  Future<void> store() async {
+    setState(() { busy = true; error = null; });
+    try {
+      await widget.save();
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (busy) return const ListTile(title: Text('Оноо хадгалж байна…'));
+    if (error != null) {
+      return Column(children: [
+      Text('Оноо хадгалж чадсангүй: $error'),
+      TextButton(onPressed: store, child: const Text('Дахин хадгалах')),
+    ]);
+    }
+    return const ListTile(leading: Icon(Icons.check_circle, color: green), title: Text('Оноо хадгалагдсан'));
+  }
 }
