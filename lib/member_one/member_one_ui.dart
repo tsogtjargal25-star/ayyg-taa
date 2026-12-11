@@ -71,11 +71,16 @@ class MemberOneHome extends StatefulWidget {
 class _MemberOneHomeState extends State<MemberOneHome> {
   final selected = <String>{};
   final Map<String, String> artistImages = {
-    '290': 'assets/images/290.jpg',
-    'Cili': 'assets/images/cili.jpg',
-    'Ginjin': 'assets/images/ginjin.jpg',
-    'B.Tamir': 'assets/images/tamir.jpg',
-  };
+  '290': 'assets/images/290.jpg',
+  'cili': 'assets/images/cili.jpg',
+  'ginjin': 'assets/images/ginjin.jpg',
+  'btamir': 'assets/images/tamir.jpg',
+  'tamir': 'assets/images/tamir.jpg',
+  'ratabuzz': 'assets/images/rattabuz.jpg',
+  'ratabuz': 'assets/images/rattabuz.jpg',
+  'rattabuzz': 'assets/images/rattabuz.jpg',
+  'rattabuz': 'assets/images/rattabuz.jpg',
+};
   String query = '';
   bool categories = false;
   List<DemoSong> catalog = List.of(demoSongs);
@@ -103,13 +108,25 @@ class _MemberOneHomeState extends State<MemberOneHome> {
     }
   }
 
-  String imageFor(String artist) {
-    for (final s in catalog) {
-      if (s.artist == artist && s.artistImageUrl.isNotEmpty) return s.artistImageUrl;
-    }
-    return artistImages[artist] ?? '';
+ String imageFor(String artist) {
+  final key = artist
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s._-]+'), '');
+
+  if (artistImages.containsKey(key)) {
+    return artistImages[key]!;
   }
 
+  for (final s in catalog) {
+    if (s.artist == artist &&
+        s.artistImageUrl.isNotEmpty) {
+      return s.artistImageUrl;
+    }
+  }
+
+  return '';
+}
   List<DemoSong> get pool => catalog
       .where((s) => selected.contains(categories ? s.genre : s.artist))
       .toList();
